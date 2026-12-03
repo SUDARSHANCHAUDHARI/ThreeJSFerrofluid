@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ferrofluid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;700&family=Space+Mono&display=swap">
+<style>
+[hidden] { display: none !important; }
+/* Layout: full-bleed wooden table with the steel dish of ferrofluid centred; one compact control card bottom-left (full width on phones). Single light look by choice, so the black liquid stands out. */
+:root {
+  --table: #b6b0a7;
+  --ink: #17161a;
+  --ink-dim: rgba(23, 22, 26, .6);
+  --card: rgba(248, 246, 242, .8);
+  --edge: rgba(23, 22, 26, .14);
+  --accent: #2f45d6;
+  --on-accent: #f8f6f2;
+  --font-display: "Saira Semi Condensed", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body { background: var(--table); color: var(--ink); font-family: var(--font-display); overflow: hidden; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(300px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .66rem; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(23, 22, 26, .04); }
+.seg button {
+  font: 500 .85rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 8px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .64rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .02em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c" tabindex="0" aria-label="A steel dish of black ferrofluid that rises into spikes under a magnet that follows the pointer. Move to pull, hold to pull harder; arrow keys move the magnet and Space lowers it."></canvas>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>Ferrofluid</h1>
+  <div class="field">
+    <span class="field-label" id="mag-label">Magnet</span>
+    <div class="seg" role="group" aria-labelledby="mag-label">
+      <button type="button" id="mag-show" data-mag="1" aria-pressed="true">Show</button>
+      <button type="button" id="mag-hide" data-mag="0" aria-pressed="false">Hide</button>
+    </div>
+  </div>
+  <div class="row"><label for="strength">Strength</label><input id="strength" type="range" min="0" max="1.5" step="0.05" value="1"><output for="strength" id="strength-v">1.00</output></div>
+  <div class="row"><label for="height">Spike height</label><input id="height" type="range" min="0.2" max="0.9" step="0.05" value="0.45"><output for="height" id="height-v">0.45</output></div>
+  <div class="row"><label for="spacing">Spacing</label><input id="spacing" type="range" min="0.18" max="0.4" step="0.01" value="0.26"><output for="spacing" id="spacing-v">0.26</output></div>
+  <div class="row"><label for="rough">Roughness</label><input id="rough" type="range" min="0.02" max="0.4" step="0.01" value="0.12"><output for="rough" id="rough-v">0.12</output></div>
+  <p class="note">Spikes appear only once the field passes a critical strength, then sit on a hexagonal grid: the Rosensweig instability.</p>
+</form>
+
+<p class="hint" id="hint">Move to pull · hold to pull harder</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const WALL = 0xb6b0a7;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(WALL);   // until the photo arrives
+
+/* ---------- light: a real photographed workshop ----------
+   Poly Haven "Poly Haven Studio" (CC0): a 360° HDR photo of a bright workshop with big windows and ceiling
+   lamps. It lights the table and dish, and its windows and lamps are what the black liquid reflects. The camera
+   never moves, so the photo also stands behind the table, softly blurred like a close-up's shallow focus.
+   Artifacts do not serve .hdr files, so it travels as base64 text and goes to RGBELoader as a blob. */
+fetch('textures/poly_haven_studio_1k.hdr.b64.txt')
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+  .then((b64) => {
+    const bin = Uint8Array.from(atob(b64.replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bin]));
+    new RGBELoader().load(url, (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      scene.environment = hdr;
+      scene.background = hdr;
+      scene.backgroundBlurriness = 0.3;
+      URL.revokeObjectURL(url);
+    });
+  })
+  .catch((err) => console.error('Ferrofluid: textures/poly_haven_studio_1k.hdr.b64.txt did not load.', err));
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 80);
+
+// The shadow light comes from the brightest ceiling lamp in the photo (brightest 0.05% of its pixels), 47° up.
+const LAMP = new THREE.Vector3(-0.5093, 0.7376, 0.4433).normalize();
+const key = new THREE.DirectionalLight(0xfff4e8, 1.4);
+key.position.copy(LAMP).multiplyScalar(10);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = key.shadow.camera.bottom = -5;
+key.shadow.camera.right = key.shadow.camera.top = 5;
+key.shadow.camera.near = 1;
+key.shadow.camera.far = 20;
+key.shadow.bias = -0.0004;
+key.shadow.radius = 4;
+scene.add(key);
+
+/* ---------- the liquid ----------
+   One dense disc whose height is a function of position: a soft mound under the magnet plus cone-shaped
+   spikes on a hexagonal grid. The same function runs in the vertex shader (shape) and the fragment shader
+   (per-pixel normals), so the spike tips stay sharp even between vertices. */
+const POOL_R = 2.6;
+const MAG_R = 2.0;   // how far from the centre the magnet may go
+const ferroUniforms = {
+  uMag: { value: new THREE.Vector2() },
+  uStrength: { value: 0 },
+  uTime: { value: 0 },
+  uSpike: { value: 0.45 },
+  uSpacing: { value: 0.26 },
+};
+const FERRO_GLSL = `
+uniform vec2 uMag;
+uniform float uStrength, uTime, uSpike, uSpacing;
+const float POOL_R = ${POOL_R.toFixed(2)};
+float fHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Offset from the nearest point of a hexagonal grid with spacing s (two offset rectangular grids).
+vec2 hexOffset(vec2 p, float s) {
+  vec2 r = vec2(1.0, 1.7320508) * s;
+  vec2 h = r * 0.5;
+  vec2 a = mod(p, r) - h;
+  vec2 b = mod(p - h, r) - h;
+  return dot(a, a) < dot(b, b) ? a : b;
+}
+float field(vec2 p) { vec2 d = p - uMag; return uStrength * exp(-dot(d, d) / 1.3); }
+float ferroHeight(vec2 p) {
+  float rim = 1.0 - smoothstep(POOL_R - 0.5, POOL_R - 0.05, length(p));
+  vec2 off = hexOffset(p, uSpacing);
+  vec2 c = floor((p - off) * 200.0 + 0.5);   // lattice point, rounded so its hash is stable
+  float fc = field((p - off));
+  float rise = smoothstep(0.25, 0.75, fc);   // no spikes below the critical field
+  float prof = max(0.0, 1.0 - length(off) / (uSpacing * 0.56));
+  float jitter = 0.85 + 0.3 * fHash(c);
+  float wob = 1.0 + 0.05 * sin(uTime * 3.0 + fHash(c + 7.0) * 6.2832);
+  float spike = uSpike * rise * prof * prof * jitter * wob * (0.6 + 0.4 * min(fc, 1.5));
+  return (0.32 * field(p) + spike) * rim;
+}
+vec3 ferroNormal(vec2 p) {
+  const float e = 0.0025;
+  float dx = ferroHeight(p + vec2(e, 0.0)) - ferroHeight(p - vec2(e, 0.0));
+  float dz = ferroHeight(p + vec2(0.0, e)) - ferroHeight(p - vec2(0.0, e));
+  return normalize(vec3(-dx, 2.0 * e, -dz));
+}
+varying vec2 vFerroXZ;
+`;
+const ferroMat = new THREE.MeshPhysicalMaterial({
+  color: 0x08080a, metalness: 0.55, roughness: 0.12,
+  clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.4,
+});
+ferroMat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, ferroUniforms);
+  sh.vertexShader = FERRO_GLSL + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = ferroNormal(position.xz);')
+    .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, ferroHeight(position.xz), position.z);\nvFerroXZ = position.xz;');
+  sh.fragmentShader = FERRO_GLSL + sh.fragmentShader
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(ferroNormal(vFerroXZ), 0.0)).xyz);\nnonPerturbedNormal = normal;');
+  if (!sh.vertexShader.includes('ferroHeight(position.xz)') || !sh.fragmentShader.includes('ferroNormal(vFerroXZ)')) {
+    console.error('Ferrofluid: a three.js shader chunk was not found, the liquid will stay flat.');
+  }
+};
+// RingGeometry with an almost-zero hole gives a disc with many rings, so vertices sit evenly enough for spikes.
+const ferroGeo = new THREE.RingGeometry(0.0005, POOL_R, 640, 360);
+ferroGeo.rotateX(-Math.PI / 2);
+const ferro = new THREE.Mesh(ferroGeo, ferroMat);
+ferro.frustumCulled = false;
+ferro.receiveShadow = true;
+scene.add(ferro);
+
+/* ---------- dish, table and magnet ---------- */
+const steel = new THREE.MeshPhysicalMaterial({ color: 0xc9c9cc, metalness: 1, roughness: 0.28, side: THREE.DoubleSide });
+const dishProfile = [[2.58, -0.02], [2.62, 0.12], [2.72, 0.22], [2.86, 0.24], [2.98, 0.2], [3.06, 0.0], [3.1, -0.3]]
+  .map(([x, y]) => new THREE.Vector2(x, y));
+const dish = new THREE.Mesh(new THREE.LatheGeometry(dishProfile, 160), steel);
+dish.castShadow = true;
+dish.receiveShadow = true;
+scene.add(dish);
+
+// Photographed pine planks (three.js example textures hardwood2: colour, bump and roughness maps),
+// published next to the page. One tile holds 8 rows of planks; repeat it so a plank row is about 0.55 units.
+const texLoader = new THREE.TextureLoader();
+function woodMap(name, srgb) {
+  const t = texLoader.load(`textures/hardwood2_${name}.jpg`, undefined, () => console.error(`Ferrofluid: textures/hardwood2_${name}.jpg did not load.`));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1.2, 1.5);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// A table top big enough to run past the screen edges; the dish sits in its middle.
+const table = new THREE.Mesh(
+  new THREE.BoxGeometry(16, 0.4, 10),
+  new THREE.MeshStandardMaterial({
+    color: 0xd8cdbf, map: woodMap('diffuse', true),
+    bumpMap: woodMap('bump', false), bumpScale: 1.5,
+    roughnessMap: woodMap('roughness', false), roughness: 0.85,
+  }),
+);
+table.position.y = -0.5;
+table.receiveShadow = true;
+scene.add(table);
+
+const MAG_H = 0.5;
+const magnet = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.32, 0.32, MAG_H, 64),
+  new THREE.MeshPhysicalMaterial({ color: 0xe2e2e4, metalness: 1, roughness: 0.14, clearcoat: 0.6 }),
+);
+magnet.castShadow = true;
+scene.add(magnet);
+
+/* ---------- magnet motion ----------
+   The magnet hovers when idle, follows the pointer, and drops lower while pressed. Field strength
+   comes from its height, so lowering it pulls the spikes up. */
+const Y_IDLE = 1.75, Y_PRESSED = 1.3, Y_FAR = 3.2;
+const state = {
+  target: new THREE.Vector2(), pos: new THREE.Vector2(), y: Y_IDLE,
+  pointerActive: false, pressed: false, keyPressed: false,
+  strength: 1, time: 0, idleT: 0, lastInput: -1e9,
+};
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // Look down at about 53 degrees from far enough back that the dish sits in the middle with room around it.
+  // Pull back further on portrait screens so the whole dish fits.
+  const d = aspect < 1 ? 11 / Math.pow(aspect, 0.75) : 11;
+  camera.position.set(0, d * 0.8, d * 0.6);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+const hint = document.getElementById('hint');
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const hit = new THREE.Vector3();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function touched() {
+  state.lastInput = performance.now();
+  hint.classList.add('gone');
+}
+function aim(e) {
+  const rect = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  if (!raycaster.ray.intersectPlane(floorPlane, hit)) return;
+  state.target.set(hit.x, hit.z);
+  if (state.target.length() > MAG_R) state.target.setLength(MAG_R);
+  state.pointerActive = true;
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' && !state.pressed) return;
+  aim(e);
+  touched();
+});
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  state.pressed = true;
+  aim(e);
+  touched();
+});
+const lift = (e) => {
+  state.pressed = false;
+  if (e.pointerType !== 'mouse') state.pointerActive = false;
+};
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse' && !state.pressed) state.pointerActive = false;
+});
+canvas.addEventListener('keydown', (e) => {
+  const step = 0.15;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[e.key]) {
+    if (!state.pointerActive) state.target.copy(state.pos);
+    state.target.x += moves[e.key][0];
+    state.target.y += moves[e.key][1];
+    if (state.target.length() > MAG_R) state.target.setLength(MAG_R);
+    state.pointerActive = true;
+  } else if (e.key === ' ') {
+    state.keyPressed = true;
+  } else return;
+  e.preventDefault();
+  touched();
+});
+canvas.addEventListener('keyup', (e) => { if (e.key === ' ') state.keyPressed = false; });
+canvas.addEventListener('blur', () => { state.keyPressed = false; state.pointerActive = false; });
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+const magButtons = [...panel.querySelectorAll('[data-mag]')];
+for (const b of magButtons) {
+  b.addEventListener('click', () => {
+    for (const o of magButtons) o.setAttribute('aria-pressed', String(o === b));
+    magnet.visible = b.dataset.mag === '1';
+  });
+}
+function slider(id, onChange) {
+  const input = document.getElementById(id);
+  const out = document.getElementById(`${id}-v`);
+  input.addEventListener('input', () => {
+    const v = Number(input.value);
+    out.textContent = v.toFixed(2);
+    onChange(v);
+  });
+}
+slider('strength', (v) => { state.strength = v; });
+slider('height', (v) => { ferroUniforms.uSpike.value = v; });
+slider('spacing', (v) => { ferroUniforms.uSpacing.value = v; });
+slider('rough', (v) => { ferroMat.roughness = v; });
+
+/* ---------- loop ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  const still = reduceMotion.matches;
+  if (!still) state.time += dt;
+  if (!state.pointerActive) {
+    // Idle: circle slowly near the centre so the spikes are always on show.
+    if (!still) state.idleT += dt * 0.3;
+    state.target.set(Math.cos(state.idleT) * 0.6, Math.sin(state.idleT) * 0.6);
+  }
+  const follow = 1 - Math.exp(-dt * 8);
+  state.pos.lerp(state.target, follow);
+  const yGoal = state.pressed || state.keyPressed ? Y_PRESSED : Y_IDLE;
+  state.y += (yGoal - state.y) * (1 - Math.exp(-dt * 6));
+  const fieldGoal = state.strength * THREE.MathUtils.clamp((Y_FAR - state.y) / (Y_FAR - Y_IDLE) * 0.9, 0, 1.4);
+  ferroUniforms.uStrength.value += (fieldGoal - ferroUniforms.uStrength.value) * (1 - Math.exp(-dt * 5));
+  ferroUniforms.uMag.value.copy(state.pos);
+  ferroUniforms.uTime.value = state.time;
+  magnet.position.set(state.pos.x, state.y, state.pos.y);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
