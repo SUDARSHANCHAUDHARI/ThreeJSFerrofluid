@@ -1,10 +1,20 @@
 # ThreeJSFerrofluid
 
+**Live demo:** https://ferrofluid.sudarshantechlabs.com
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > A steel dish of glossy black ferrofluid on a wooden table that rises into sharp spikes under a magnet you move, rendered live with three.js.
 
 ThreeJSFerrofluid is a single-page WebGL piece. A chrome magnet follows the pointer over a dish of black liquid metal. Once the field passes a critical strength, the liquid rises into a hexagonal grid of spikes, and pressing lowers the magnet so they grow taller. It is for anyone who wants to play with magnetic liquid in a browser.
+
+## Screenshots
+
+![ThreeJSFerrofluid screenshot 1](screenshots/screenshot-1.jpg)
+![ThreeJSFerrofluid screenshot 2](screenshots/screenshot-2.jpg)
+![ThreeJSFerrofluid screenshot 3](screenshots/screenshot-3.jpg)
+![ThreeJSFerrofluid screenshot 4](screenshots/screenshot-4.jpg)
+![ThreeJSFerrofluid screenshot 5](screenshots/screenshot-5.jpg)
 
 ## Overview
 
@@ -52,6 +62,22 @@ Requirements: a current browser with WebGL 2 and an internet connection. three.j
 - Fonts: Saira Semi Condensed and Space Mono from Google Fonts
 - Light and background: the [Poly Haven Studio](https://polyhaven.com/a/poly_haven_studio) HDRI from [Poly Haven](https://polyhaven.com/) (CC0), 1k
 - Table textures: `hardwood2` colour, bump and roughness maps from the [three.js examples](https://github.com/mrdoob/three.js/tree/r170/examples/textures) (MIT)
+
+## Deployment
+
+Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
+**https://ferrofluid.sudarshantechlabs.com**. Every push to `main` deploys automatically.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | (empty, there is no build) |
+| Build output directory | `/` |
+
+`_headers` adds the security headers. There is no `_redirects`: it is one page with no routes.
+
+**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the top-right corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `ferrofluid`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
 
 ## License
 
