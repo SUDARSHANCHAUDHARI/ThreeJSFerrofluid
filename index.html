@@ -230,7 +230,13 @@ float ferroHeight(vec2 p) {
   vec2 c = floor((p - off) * 200.0 + 0.5);   // lattice point, rounded so its hash is stable
   float fc = field((p - off));
   float rise = smoothstep(0.25, 0.75, fc);   // no spikes below the critical field
-  float prof = max(0.0, 1.0 - length(off) / (uSpacing * 0.56));
+  // A spike must die out exactly at its own cell's edge. jitter and wob below are per-cell, so they
+  // jump where the nearest lattice point changes, and anything still standing there becomes a seam
+  // that wob then makes shimmer. The Voronoi cell of a hexagonal grid of spacing s is a hexagon of
+  // inradius s * 0.5, so 0.5 is the one value that reaches zero on the whole boundary: 0.56 left
+  // prof at 0.107 on the nearest edge. Squaring prof makes the slope vanish there too, so the
+  // normal stays continuous across the edge. Checked by checks/lattice-check.mjs.
+  float prof = max(0.0, 1.0 - length(off) / (uSpacing * 0.5));
   float jitter = 0.85 + 0.3 * fHash(c);
   float wob = 1.0 + 0.05 * sin(uTime * 3.0 + fHash(c + 7.0) * 6.2832);
   float spike = uSpike * rise * prof * prof * jitter * wob * (0.6 + 0.4 * min(fc, 1.5));
