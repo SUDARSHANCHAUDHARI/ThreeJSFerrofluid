@@ -174,6 +174,11 @@ fetch('textures/poly_haven_studio_1k.hdr.b64.txt')
       scene.background = hdr;
       scene.backgroundBlurriness = 0.3;
       URL.revokeObjectURL(url);
+    }, undefined, (err) => {
+      // Without this the blob URL leaks and a bad decode is silent: the fluid loses the room it
+      // mirrors and nothing says why. The fetch's own .catch cannot see a RGBELoader failure.
+      URL.revokeObjectURL(url);
+      console.error('Ferrofluid: the room HDR did not decode; the fluid will not mirror the room.', err);
     });
   })
   .catch((err) => console.error('Ferrofluid: textures/poly_haven_studio_1k.hdr.b64.txt did not load.', err));
@@ -256,8 +261,17 @@ const ferroMat = new THREE.MeshPhysicalMaterial({
 });
 ferroMat.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, ferroUniforms);
+  /* beginnormal_vertex is deliberately left alone. It used to be replaced with
+     `vec3 objectNormal = ferroNormal(position.xz);`, which cost four ferroHeight evaluations -- each a
+     hex-lattice lookup plus the field -- on every one of this mesh's 231,401 vertices, every frame, and
+     then threw the answer away: the only thing that reads the resulting vNormal in r170 is
+     normal_fragment_begin's `vec3 normal = normalize( vNormal );`, and the fragment hook below replaces
+     `normal` on the very next line. So the surface normal comes from the fragment shader alone, which is
+     also where it belongs -- per pixel rather than per vertex, on spikes this sharp. The stock chunk uses
+     the geometry's own normal attribute, which after the rotateX below is a plain up vector.
+     checks/normal-check.mjs pins that vNormal has no other reader, so a three.js upgrade that adds one
+     fails the check instead of quietly lighting the fluid with a flat normal. */
   sh.vertexShader = FERRO_GLSL + sh.vertexShader
-    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = ferroNormal(position.xz);')
     .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, ferroHeight(position.xz), position.z);\nvFerroXZ = position.xz;');
   sh.fragmentShader = FERRO_GLSL + sh.fragmentShader
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(ferroNormal(vFerroXZ), 0.0)).xyz);\nnonPerturbedNormal = normal;');
