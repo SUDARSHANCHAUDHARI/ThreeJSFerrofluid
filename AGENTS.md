@@ -13,6 +13,7 @@ ThreeJSFerrofluid is a single static page, `index.html`, plus four files in `tex
 - The table textures load from `textures/hardwood2_diffuse.jpg`, `_bump.jpg` and `_roughness.jpg` by relative path; keep them next to `index.html`.
 - The light is Poly Haven's Poly Haven Studio HDRI (CC0), stored as base64 text in `textures/poly_haven_studio_1k.hdr.b64.txt`. The page fetches it, decodes it to bytes and loads it with `RGBELoader` from a blob URL; it is both `scene.environment` and the blurred background. No `RoomEnvironment`.
 - The shadow light points from the HDR's brightest ceiling lamp (`LAMP`). If the HDR changes, find the new direction with `checks/hdr-check.mjs` and update `LAMP`.
+- Shadow softness comes from `PCFSoftShadowMap`'s own fixed one-texel kernel. Do not set `shadow.radius` on the key light: r170 ignores it under that filter. Widening the shadows means changing `shadowMap.type`, which changes the approved look.
 - The hamburger button opens and closes the settings with correct `aria-expanded`.
 - `prefers-reduced-motion` stops the wobble and the idle circling.
 - When WebGL is unavailable, the page shows the `#nogl` message instead of a blank screen.
@@ -62,5 +63,5 @@ Found by reading the code on 2026-11-12; nothing has been fixed. Parked until th
 - Flicker, medium (verified): spike profile reaches 0.56 x spacing but a hex cell edge is 0.5 x spacing, so height jumps at every edge and per-cell `wob` makes thin lines shimmer. Fix: falloff that reaches 0 at 0.5 x spacing.
 - Flicker (suspicion): sub-pixel spike tips sparkle (roughness 0.12, clearcoat 0.04); dish lip may get shadow acne (no `normalBias`).
 - Improvement: vertex shader computes `ferroNormal` for ~231k vertices every frame, then the fragment shader overwrites the normal.
-- Low (verified): `shadow.radius` does nothing with `PCFSoftShadowMap` in r170; the soft branch never reads `shadowRadius`.
+- ~~Low (verified): `shadow.radius` does nothing with `PCFSoftShadowMap` in r170; the soft branch never reads `shadowRadius`.~~ **Fixed 2026-12-04.** Confirmed in the r170 shader: `getShadow`'s `SHADOWMAP_TYPE_PCF_SOFT` branch uses a bare `texelSize` and never reads `shadowRadius`, which appears only in the `SHADOWMAP_TYPE_PCF` branch. The dead line was deleted and a comment left in its place.
 - Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.
