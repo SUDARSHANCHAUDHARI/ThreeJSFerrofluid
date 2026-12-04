@@ -196,6 +196,22 @@ key.shadow.camera.right = key.shadow.camera.top = 5;
 key.shadow.camera.near = 1;
 key.shadow.camera.far = 20;
 key.shadow.bias = -0.0004;
+/* normalBias offsets the shadow lookup along the surface normal, in WORLD units, before the depth
+   compare. That is what fixes slope-dependent acne -- the dish lip curves through every angle to LAMP,
+   and on the glancing parts one shadow texel spans a long stretch of depth, so the texel centre's
+   stored depth is wrong for the rest of it. shadow.bias above is a flat depth offset and cannot pay
+   for an error that grows with the slope, so it does not fix this on its own; both are needed.
+   Because the offset is in world units it has to scale with the world size of one shadow texel:
+     texel = camera width / mapSize = 10 / 2048 = 0.0048828 m
+   The sibling page ThreeJSIceBreak already ships a working sun.shadow.normalBias = 0.02 with a 16 m
+   shadow camera at 2048, i.e. 16 / 2048 = 0.0078125 m a texel, i.e. 2.56 texels. 0.0048828 * 2.56 =
+   0.0125, so this is that proven ratio rescaled by the only quantity that differs -- the world texel
+   size -- and NOT a value picked by eye. 2.56 texels is above the sqrt(2) that bare 45-degree slope
+   error needs, which is right here because PCFSoftShadowMap's kernel samples a one-texel neighbourhood
+   and so widens the effective footprint past the single texel sqrt(2) assumes.
+   Pinned by checks/shadow-check.mjs: change mapSize or the camera extents and it fails until this is
+   rescaled. */
+key.shadow.normalBias = 0.0125;
 /* No shadow.radius here. With PCFSoftShadowMap, r170's getShadow samples a fixed one-texel kernel and
    never reads shadowRadius -- only the PCF branch and point lights do -- so setting it did nothing at
    all. Widening these shadows means switching shadowMap.type to PCFShadowMap, which changes the look
